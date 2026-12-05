@@ -1,0 +1,39 @@
+name: Build SundTree from ZIP
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Unpack ZIP and find pom.xml
+        id: src
+        run: |
+          shopt -s nullglob
+          mkdir -p _unz
+          for z in *.zip; do unzip -oq "$z" -d _unz; done
+          POM=$(find . -name pom.xml -not -path '*/target/*' | head -n 1)
+          if [ -z "$POM" ]; then echo "pom.xml не найден: загрузи .zip проекта в корень репозитория"; exit 1; fi
+          echo "dir=$(dirname "$POM")" >> "$GITHUB_OUTPUT"
+
+      - name: Build with Maven
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: mvn -B -U package
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: SundTree-jar
+          path: ${{ steps.src.outputs.dir }}/target/SundTree-*.jar
+          if-no-files-found: error
